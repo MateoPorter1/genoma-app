@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genome Explorer</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Ideogram.js library -->
+    <script src="https://cdn.jsdelivr.net/npm/ideogram@1.44.1/dist/js/ideogram.min.js"></script>
+
+    <!-- SheetJS for Excel parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <!-- Our custom styles -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Animated background -->
+    <div class="bg-animation">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <!-- Main container -->
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <span class="logo-icon">🧬</span>
+                <h1>Genome Explorer</h1>
+            </div>
+            <p class="tagline">Interactive Human Chromosome Visualization</p>
+
+            <!-- Patient Upload Section -->
+            <div class="upload-section">
+                <div class="upload-row">
+                    <div class="input-group">
+                        <label for="patient-name">Patient ID</label>
+                        <input type="text" id="patient-name" placeholder="Enter patient name or ID">
+                    </div>
+                    <div class="input-group file-input-group">
+                        <label for="file-upload">Variant File</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="file-upload" accept=".xlsx,.xls,.csv" hidden>
+                            <button id="file-select-btn" type="button">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                <span id="file-name">Choose Excel file...</span>
+                            </button>
+                        </div>
+                    </div>
+                    <button id="load-btn" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4"></path>
+                        </svg>
+                        <span>Load Variants</span>
+                    </button>
+                    <button id="clear-variants-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span>Clear</span>
+                    </button>
+                </div>
+                <!-- Patient info display -->
+                <div id="patient-info" class="patient-info hidden">
+                    <span class="patient-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span id="current-patient">-</span>
+                    </span>
+                    <span class="variant-counts">
+                        <span class="inv-count" title="Inversions">
+                            <span class="count-dot inv"></span>
+                            INV: <strong id="inv-count">0</strong>
+                        </span>
+                        <span class="bnd-count" title="Breakends">
+                            <span class="count-dot bnd"></span>
+                            BND: <strong id="bnd-count">0</strong>
+                        </span>
+                        <span class="total-count">
+                            Total: <strong id="total-count">0</strong>
+                        </span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Search box -->
+            <div class="search-container">
+                <div class="search-wrapper">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.35-4.35"></path>
+                    </svg>
+                    <input type="text" id="search-box" placeholder="Search chromosome or band (e.g., chr1, 1p36)">
+                </div>
+                <button id="search-btn">
+                    <span>Search</span>
+                </button>
+                <button id="reset-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span>Reset</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main content -->
+        <main>
+            <!-- Info panel -->
+            <aside id="info-panel">
+                <div class="panel-header">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 16v-4"></path>
+                        <path d="M12 8h.01"></path>
+                    </svg>
+                    <h3>Band Details</h3>
+                </div>
+                <div id="info-content">
+                    <div class="info-placeholder">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
+                        </svg>
+                        <p>Hover over a chromosome band to see details</p>
+                    </div>
+                </div>
+
+                <!-- Quick stats -->
+                <div class="quick-stats">
+                    <div class="stat-card">
+                        <span class="stat-number">24</span>
+                        <span class="stat-label">Chromosomes</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-number">~3B</span>
+                        <span class="stat-label">Base Pairs</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-number">~20K</span>
+                        <span class="stat-label">Genes</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Chromosome container -->
+            <section class="chromosome-section">
+                <div class="section-header">
+                    <h2>Human Karyotype</h2>
+                    <span class="assembly-badge">GRCh38 / hg38</span>
+                </div>
+                <div id="ideogram-container"></div>
+            </section>
+        </main>
+
+        <!-- Legend -->
+        <footer>
+            <div class="legend">
+                <h4>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path>
+                    </svg>
+                    Cytoband Reference
+                </h4>
+                <div class="legend-grid">
+                    <div class="legend-card">
+                        <span class="color-box gneg"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">Light (gneg)</span>
+                            <span class="legend-desc">Gene-rich, active DNA regions</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box gpos25"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">25% Stain</span>
+                            <span class="legend-desc">Low staining intensity</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box gpos50"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">50% Stain</span>
+                            <span class="legend-desc">Moderate staining</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box gpos75"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">75% Stain</span>
+                            <span class="legend-desc">High staining intensity</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box gpos100"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">Dark (gpos100)</span>
+                            <span class="legend-desc">Gene-poor, condensed DNA</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box acen"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">Centromere</span>
+                            <span class="legend-desc">Chromosome joining point</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box gvar"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">Variable (gvar)</span>
+                            <span class="legend-desc">Repetitive DNA sequences</span>
+                        </div>
+                    </div>
+                    <div class="legend-card">
+                        <span class="color-box stalk"></span>
+                        <div class="legend-text">
+                            <span class="legend-name">Stalk</span>
+                            <span class="legend-desc">Ribosomal RNA genes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Variant Types Legend -->
+                <div class="variant-legend">
+                    <div class="variant-legend-item">
+                        <span class="variant-legend-dot inv"></span>
+                        <span><strong>INV</strong> - Inversion (same chromosome)</span>
+                    </div>
+                    <div class="variant-legend-item">
+                        <span class="variant-legend-dot bnd"></span>
+                        <span><strong>BND</strong> - Breakend/Translocation (different chromosomes)</span>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Our application code -->
+    <script src="js/app.js"></script>
+</body>
+</html>
